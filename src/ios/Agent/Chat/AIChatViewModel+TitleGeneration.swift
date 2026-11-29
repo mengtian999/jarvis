@@ -607,6 +607,15 @@ extension AIChatViewModel {
         }
         logger.info("[TitleGen] stopReason: \(stopStr), usage: in=\(usage?.inputTokens ?? -1) out=\(usage?.outputTokens ?? -1)")
 
+        return try Self.parseTitleJSON(responseText, folderNames: folderNames)
+    }
+
+    /// Parse a title-generation model reply into (title, category, folderName).
+    /// Shared by gateway utility_small and local sub-model paths.
+    private static func parseTitleJSON(
+        _ responseText: String,
+        folderNames: [String]
+    ) throws -> (String, String?, String?) {
         // Strip markdown code fences if present (e.g. ```json ... ```)
         var cleaned = responseText.trimmingCharacters(in: .whitespacesAndNewlines)
         if cleaned.hasPrefix("```") {
