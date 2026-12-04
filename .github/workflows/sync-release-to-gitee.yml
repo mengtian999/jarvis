@@ -78,9 +78,12 @@ jobs:
           done
 
           # ---------- 3. Gitee 侧：按 tag 查 Release，不存在则创建 ----------
-          code=$(curl -sS -o gitee_rel.json -w '%{http_code}' "${API}/releases/tags/${TAG}?${AUTH}")
-          if [ "$code" != "200" ]; then
-            echo "Gitee 上还没有 ${TAG} 的 Release（HTTP $code），创建中"
+          #   注意：Gitee 查询不存在的 release 时返回 HTTP 200 + body "null"，
+          #   因此以响应内容里是否有 id 来判断，而不是 HTTP 状态码。
+          curl -sS "${API}/releases/tags/${TAG}?${AUTH}" > gitee_rel.json
+          RELEASE_ID=$(jq -r '.id // empty' gitee_rel.json)
+          if [ -z "$RELEASE_ID" ]; then
+            echo "Gitee 上还没有 ${TAG} 的 Release，创建中"
             jq -n --arg tag "$TAG" --arg name "$NAME" --arg body "$BODY" --arg pre "$PRERELEASE" \
               '{tag_name:$tag, name:$name, body:$body, target_commitish:$tag, prerelease:($pre == "true")}' > create.json
             code=$(curl -sS -o gitee_rel.json -w '%{http_code}' -X POST \
@@ -91,9 +94,9 @@ jobs:
               cat gitee_rel.json
               exit 1
             fi
+            RELEASE_ID=$(jq -r '.id // empty' gitee_rel.json)
           fi
-          RELEASE_ID=$(jq -r '.id' gitee_rel.json)
-          [ -n "$RELEASE_ID" ] && [ "$RELEASE_ID" != "null" ] || { echo "::error::未取到 Gitee release id"; cat gitee_rel.json; exit 1; }
+          [ -n "$RELEASE_ID" ] || { echo "::error::未取到 Gitee release id"; cat gitee_rel.json; exit 1; }
 
           # ---------- 4. 下载 GitHub 附件并逐个上传 ----------
           rm -rf assets && mkdir -p assets
