@@ -114,15 +114,14 @@ jobs:
               continue
             fi
             echo "上传 ${fname} ..."
-            # Gitee 附件上传为 multipart 表单；境外链路慢，必须设超时防挂死
+            # Gitee 官方上传附件端点：POST /releases/{release_id}/attach_files，
+            # multipart 表单字段为 file（文件名取自文件本身）；境外链路慢，必须设超时防挂死
             resp=$(mktemp)
             if ! curl -sS --connect-timeout 15 --max-time 1800 --retry 2 \
               -o "$resp" -w '%{http_code}' -X POST \
-              -H "Authorization: token ${GITEE_TOKEN}" \
               -F "access_token=${GITEE_TOKEN}" \
-              -F "name=${fname}" \
               -F "file=@${f}" \
-              "${API}/releases/${RELEASE_ID}/upload" | grep -q '^2'; then
+              "${API}/releases/${RELEASE_ID}/attach_files" | grep -q '^2'; then
               echo "${fname}" >> "$failfile"
               echo "::warning::${fname} 上传失败：$(head -c 300 "$resp")"
             fi
