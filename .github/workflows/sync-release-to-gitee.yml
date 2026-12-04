@@ -1,0 +1,132 @@
+# 把 GitHub Release 的产物附件自动同步到 Gitee 镜像仓库
+#
+# 背景：Gitee 的 Pull 镜像只同步 git 数据（分支 / 标签 / 提交），
+#       Release 和附件不属于 git 数据，永远不会被镜像带过来。
+# 做法：GitHub Release 发布时，用 Gitee 开放 API（v5）创建同 tag 的 Release，
+#       下载 GitHub Release 的附件并逐个上传到 Gitee。
+#
+# 首次使用（只需做一次）：
+#   1. 到 https://gitee.com/profile/personal_access_tokens 创建个人访问令牌，
+#      勾选 user_info / projects（仓库读写）权限，令牌只放进 GitHub Secrets，不要写进代码。
+#   2. GitHub 仓库 Settings → Secrets and variables → Actions → New repository secret，
+#      名字填 GITEE_TOKEN，值为上面的令牌。
+#   3. 把本文件放到 GitHub 仓库的 .github/workflows/sync-release-to-gitee.yml。
+#
+# 历史版本补传：Actions 页面手动运行本工作流（workflow_dispatch），填 GitHub release 的 tag（如 v0.0.4）。
+# 重复运行安全：Gitee 上已存在的同名附件会跳过，不会重复上传。
+
+name: Sync release to Gitee
+
+on:
+  release:
+    types: [published]
+  workflow_dispatch:
+    inputs:
+      tag:
+        description: '要补传的 GitHub Release tag，例如 v0.0.4'
+        required: true
+
+permissions:
+  contents: read
+
+# 同一个 tag 的同步任务不并行，避免重复上传
+concurrency:
+  group: gitee-sync-${{ github.event.release.tag_name || github.event.inputs.tag }}
+  cancel-in-progress: false
+
+jobs:
+  sync-release:
+    runs-on: ubuntu-latest
+    timeout-minutes: 300
+    env:
+      GITEE_OWNER: dreamsky111333      # Gitee 仓库空间地址
+      GITEE_REPO: jarvis               # Gitee 仓库路径
+      GITEE_TOKEN: ${{ secrets.GITEE_TOKEN }}
+      GH_TOKEN: ${{ github.token }}
+      TAG: ${{ github.event.release.tag_name || github.event.inputs.tag }}
+      # 镜像追赶超时（分钟）。仅当镜像尚未同步到 release 对应提交时才会等满这个时间。
+      MIRROR_WAIT_MINUTES: '30'
+    steps:
+      - name: Create Gitee release and upload assets
+        shell: bash
+        run: |
+          set -euo pipefail
+
+          API="https://gitee.com/api/v5/repos/${GITEE_OWNER}/${GITEE_REPO}"
+          AUTH="access_token=${GITEE_TOKEN}"
+
+          # ---------- 1. GitHub 侧 release 信息 ----------
+          gh api "repos/${GITHUB_REPOSITORY}/releases/tags/${TAG}" > gh_release.json
+          # Gitee 的 name/body 必填，空时回退
+          NAME=$(jq -r 'if (.name // "") == "" then .tag_name else .name end' gh_release.json)
+          BODY=$(jq -r 'if (.body // "") == "" then "发布说明见 GitHub Release" else .body end' gh_release.json)
+          PRERELEASE=$(jq -r 'if .prerelease then "true" else "false" end' gh_release.json)
+
+          # ---------- 2. 等镜像把 release 对应的 commit 带过来 ----------
+          #   Gitee Pull 镜像仓库一般禁止直接推送，只能等它自己的定时同步；
+          #   release 的 target_commitish 需要指向已存在的提交。
+          COMMIT=$(gh api "repos/${GITHUB_REPOSITORY}/git/refs/tags/${TAG}" --jq '.object.sha')
+          objtype=$(gh api "repos/${GITHUB_REPOSITORY}/git/tags/${COMMIT}" --jq '.object.type' 2>/dev/null || true)
+          [ "$objtype" = "commit" ] && COMMIT=$(gh api "repos/${GITHUB_REPOSITORY}/git/tags/${COMMIT}" --jq '.object.sha')
+          tries=$(( MIRROR_WAIT_MINUTES * 2 ))
+          for i in $(seq 1 "$tries"); do
+            code=$(curl -sS -o /dev/null -w '%{http_code}' "${API}/commits/${COMMIT}" || echo 000)
+            [ "$code" = "200" ] && { echo "镜像已同步到 release commit（第 $i 次探测）"; break; }
+            [ "$i" = "$tries" ] && { echo "::error::等待 ${MIRROR_WAIT_MINUTES} 分钟后镜像仍未同步 ${TAG}，可稍后手动重跑本工作流（填 tag=${TAG}），已有附件会自动跳过"; exit 1; }
+            echo "镜像尚未同步（第 $i/$tries 次），60 秒后重试"
+            sleep 60
+          done
+
+          # ---------- 3. Gitee 侧：按 tag 查 Release，不存在则创建 ----------
+          code=$(curl -sS -o gitee_rel.json -w '%{http_code}' "${API}/releases/tags/${TAG}?${AUTH}")
+          if [ "$code" != "200" ]; then
+            echo "Gitee 上还没有 ${TAG} 的 Release（HTTP $code），创建中"
+            jq -n --arg tag "$TAG" --arg name "$NAME" --arg body "$BODY" --arg pre "$PRERELEASE" \
+              '{tag_name:$tag, name:$name, body:$body, target_commitish:$tag, prerelease:($pre == "true")}' > create.json
+            code=$(curl -sS -o gitee_rel.json -w '%{http_code}' -X POST \
+              -H 'Content-Type: application/json' --data-binary @create.json \
+              "${API}/releases?${AUTH}")
+            if [ "$code" != "200" ] && [ "$code" != "201" ]; then
+              echo "::error::创建 Gitee Release 失败（HTTP $code）"
+              cat gitee_rel.json
+              exit 1
+            fi
+          fi
+          RELEASE_ID=$(jq -r '.id' gitee_rel.json)
+          [ -n "$RELEASE_ID" ] && [ "$RELEASE_ID" != "null" ] || { echo "::error::未取到 Gitee release id"; cat gitee_rel.json; exit 1; }
+
+          # ---------- 4. 下载 GitHub 附件并逐个上传 ----------
+          rm -rf assets && mkdir -p assets
+          # Release 没有附件时 gh 会报错退出，这属正常情况
+          gh release download "${TAG}" --repo "${GITHUB_REPOSITORY}" --dir assets --clobber \
+            || echo "（该 Release 没有附件，跳过下载）"
+
+          shopt -s nullglob
+          failfile=$(mktemp)
+          for f in assets/*; do
+            fname=$(basename "$f")
+            # 已存在的同名附件跳过（断点补传 / 重复运行安全）
+            if jq -e --arg n "$fname" '.assets[]? | select(.name == $n)' gitee_rel.json > /dev/null; then
+              echo "$fname 已存在于 Gitee，跳过"
+              continue
+            fi
+            echo "上传 ${fname} ..."
+            # Gitee 附件上传为 multipart 表单，单个文件传失败可重跑补传
+            if ! curl -sfS --retry 2 -X POST \
+              -H "Authorization: token ${GITEE_TOKEN}" \
+              -F "access_token=${GITEE_TOKEN}" \
+              -F "name=${fname}" \
+              -F "file=@${f}" \
+              "${API}/releases/${RELEASE_ID}/upload"; then
+              echo "${fname}" >> "$failfile"
+            fi
+          done
+          if [ -s "$failfile" ]; then
+            echo "::error::以下附件上传失败：$(paste -sd, "$failfile")"
+            exit 1
+          fi
+
+          # ---------- 5. 校验 ----------
+          echo "Gitee 发行版当前附件："
+          curl -sS "${API}/releases/tags/${TAG}?${AUTH}" | jq -r '.assets[]?.name'
+          echo "完成。查看：https://gitee.com/${GITEE_OWNER}/${GITEE_REPO}/releases"
