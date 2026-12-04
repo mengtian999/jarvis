@@ -8269,6 +8269,23 @@ class ChatViewModel(
             ?: find(role.metadata.model)
     }
 
+    /**
+     * [T-android-gateway-token-heal] Re-sync the gateway identity and rebuild
+     * the active provider from the refreshed api_key. Returns null when the
+     * active entry is not a gateway entry, or the sync did not succeed.
+     */
+    private suspend fun healGatewayToken(): LLMProvider? {
+        val entry = _activeEntryId.value?.let { id ->
+            providerRepository.config.value.modelEntries.firstOrNull { it.id == id }
+        } ?: return null
+        if (entry.providerInstanceId != com.jarvis.app.provider.gateway.GatewaySync.INSTANCE_ID) return null
+        val result = runCatching {
+            com.jarvis.app.provider.gateway.GatewaySync(context, providerRepository).sync()
+        }.getOrNull()
+        if (result == null || !result.ok) return null
+        return providerForModelEntry(entry)
+    }
+
     /** Build an LLMProvider for a concrete model entry (mirrors the OAuth-refresh path in sendMessage). */
     private fun providerForModelEntry(entry: com.jarvis.app.data.model.ModelEntry): LLMProvider? {
         return runCatching {
@@ -8641,6 +8658,11 @@ class ChatViewModel(
 
         // Fallback state — mirrors iOS streamWithGroupFallback
         var currentProvider = provider
+        // [T-android-usage-request-id] One id per user turn, carried by every
+        // model call of this agent loop (tool turns + failover). The gateway
+        // stores it on usage_events so the admin detail page can merge them.
+        (currentProvider as? com.jarvis.app.provider.openai.OpenAIProvider)?.chatExtraHeaders =
+            mapOf("X-Request-Id" to java.util.UUID.randomUUID().toString())
         val remainingFallbacks = fallbackProviders.toMutableList()
         val fallbackReasons = mutableListOf<String>()
 
@@ -8994,6 +9016,8 @@ class ChatViewModel(
             // so we catch at collect level and unwrap.
             var collectDone = false
             var retryAttempt = 0  // per-turn auto-retry counter (resets on each new turn)
+            // [T-android-gateway-token-heal] one re-sync per turn, never a loop.
+            var gatewayTokenHeals = 0
             while (!collectDone) {
                 try {
                     // [T-android-enhanced-cache] Stamp the per-turn Enhanced
@@ -9435,6 +9459,24 @@ class ChatViewModel(
                 } catch (e: Exception) {
                     if (e is CancellationException && e.cause == null) throw e  // real job cancellation
                     val actual = unwrapFlowException(e)
+                    // [T-android-gateway-token-heal] The gateway provider signs
+                    // with the device-token snapshot saved at sync time. When the
+                    // gateway rotates that token (concurrent registration) the
+                    // snapshot 401s and, unlike GatewayClient's own calls, nothing
+                    // on this path re-registers — chat stayed dead until restart.
+                    // Re-sync once, rebuild the provider from the new key, retry.
+                    if (actual is com.jarvis.app.data.model.LLMError.InvalidApiKey &&
+                        gatewayTokenHeals < 1
+                    ) {
+                        val healed = healGatewayToken()
+                        if (healed != null) {
+                            gatewayTokenHeals++
+                            Log.w(TAG, "gateway token invalid — re-synced identity, retrying")
+                            currentProvider = healed
+                            this@ChatViewModel.currentProvider = healed
+                            continue
+                        }
+                    }
                     val isRateLimit = actual is com.jarvis.app.data.model.LLMError.RateLimited
                     val is5xx = actual is com.jarvis.app.data.model.LLMError.ProviderError &&
                         actual.detail.contains(Regex("[5][0-9]{2}"))

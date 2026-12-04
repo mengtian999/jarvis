@@ -109,6 +109,8 @@ extension AIChatViewModel {
         var currentEntryId = activeEntryId
         var triedEntries: Set<String> = []
         if let eid = currentEntryId { triedEntries.insert(eid) }
+        // [T-ios-gateway-token-heal] one re-sync per run, never a loop.
+        var gatewayTokenHeals = 0
 
         do {
             let _aeid = activeEntryId; let _agid = activeGroupId
@@ -173,6 +175,22 @@ extension AIChatViewModel {
                 // Provider-level error (rate limit, invalid key, provider rejection):
                 // immediately try next model in group without retry countdown.
                 logger.error("🔀ROUTE entry=\(currentEntryId ?? "nil") fallbackable error: \(error.localizedDescription)")
+                // [T-ios-gateway-token-heal] The gateway provider signs with the
+                // device-token snapshot saved at sync time. When the gateway
+                // rotates that token (concurrent registration) the snapshot
+                // 401s and nothing on this path re-registers — chat stayed dead
+                // until restart. Re-sync once, rebuild, retry the same entry.
+                if case .invalidAPIKey = error,
+                   gatewayTokenHeals < 1,
+                   let eid = currentEntryId,
+                   let entry = ProviderConfigStore.shared.entry(for: eid),
+                   entry.providerInstanceId == GatewaySync.instanceId {
+                    gatewayTokenHeals += 1
+                    logger.warning("[GatewayHeal] token invalid — re-syncing identity and retrying")
+                    _ = await GatewaySync.sync()
+                    currentProvider = await makeAgentProvider(for: entry)
+                    continue
+                }
                 if let eid = currentEntryId, let entry = ProviderConfigStore.shared.entry(for: eid) {
                     let inst = ProviderConfigStore.shared.instance(for: entry.providerInstanceId)?.label ?? entry.model.provider
                     fallbackReasons.append((model: entry.model.displayName, instance: inst, reason: error.fallbackReason))

@@ -29,7 +29,14 @@ extension AIChatViewModel {
         case .gemini:
             return GeminiAgentProvider(provider: await LLMProviderFactory.makeGeminiProvider(instance: instance, model: entry.model))
         case .openAI:
-            return OpenAIAgentProvider(provider: LLMProviderFactory.makeOpenAIProvider(instance: instance, model: entry.model))
+            let p = LLMProviderFactory.makeOpenAIProvider(instance: instance, model: entry.model)
+            // [T-ios-usage-request-id] One id per provider build (= per user
+            // turn, tool calls reuse it). The gateway stores it on usage_events
+            // so the admin detail page merges one request into one row.
+            if instance.id == GatewaySync.instanceId {
+                p.extraHeaders["X-Request-Id"] = UUID().uuidString
+            }
+            return OpenAIAgentProvider(provider: p)
         case .antigravity:
             return AntigravityAgentProvider(provider: await LLMProviderFactory.makeAntigravityProvider(instance: instance, model: entry.model))
         case .openRouter:

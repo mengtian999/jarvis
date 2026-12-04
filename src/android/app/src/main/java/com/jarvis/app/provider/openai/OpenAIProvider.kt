@@ -199,7 +199,7 @@ class OpenAIProvider private constructor(
          * is 600s, so 120s stays comfortably inside it while still catching a
          * genuinely dead connection.
          */
-        private const val STREAM_TTFB_TIMEOUT_MS = 120_000L
+        private const val STREAM_TTFB_TIMEOUT_MS = 360_000L
 
         /**
          * [T-android-ttfb-upload-split / #188] Overall ceiling for the UPLOAD
@@ -1275,9 +1275,13 @@ class OpenAIProvider private constructor(
                     // Check for inline error (OpenRouter sends error inside SSE with empty choices)
                     val inlineError = event.optJSONObject("error")
                     if (inlineError != null) {
-                        val code = inlineError.optInt("code", 0)
-                        val msg = inlineError.optString("message", "Unknown SSE error")
-                        val err = mapHttpError(code, event.toString())
+                        // The gateway sends status:504 on stream_idle (numeric) and a
+                        // string code; older frames only carry the string. optInt on
+                        // a string yields 0, which used to downgrade the frame to an
+                        // unknown error. Fall back to 502 so the turn is treated as a
+                        // retryable server fault instead of a silent empty reply.
+                        val status = inlineError.optInt("status", inlineError.optInt("code", 0))
+                        val err = mapHttpError(if (status > 0) status else 502, event.toString())
                         throw err
                     }
                     val choices = event.optJSONArray("choices")

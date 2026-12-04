@@ -606,6 +606,17 @@ final class OpenAIProvider: LLMProvider {
                         guard let eventData = payload.data(using: .utf8),
                               let event = try? JSONSerialization.jsonObject(with: eventData) as? [String: Any] else { continue }
 
+                        // The gateway writes a mid-stream error frame
+                        // ({"error":{"code":"stream_idle","status":504}}) when
+                        // the upstream stalls AFTER output began. Without this
+                        // check the turn ended as an empty success.
+                        if let err = event["error"] as? [String: Any] {
+                            let status = (err["status"] as? Int) ?? 504
+                            let msg = (err["message"] as? String) ?? "stream interrupted"
+                            continuation.finish(throwing: self.mapHTTPError(statusCode: status, body: msg))
+                            return
+                        }
+
                         if self.usesChatCompletionsAPI {
                             if let choices = event["choices"] as? [[String: Any]],
                                let delta = choices.first?["delta"] as? [String: Any],

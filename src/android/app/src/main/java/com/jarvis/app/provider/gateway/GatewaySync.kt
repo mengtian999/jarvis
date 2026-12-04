@@ -11,6 +11,8 @@ import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.flow.asStateFlow
 import kotlinx.coroutines.launch
+import kotlinx.coroutines.sync.Mutex
+import kotlinx.coroutines.sync.withLock
 import org.json.JSONObject
 
 /** Gateway model catalog sync — mirrors iOS GatewaySync.swift and desktop gateway-sync.ts. */
@@ -39,6 +41,14 @@ class GatewaySync(
 
         /** Latest sync result of the current attempt; null while none has settled. */
         val sharedState: StateFlow<SyncResult?> = _sharedState.asStateFlow()
+
+        /**
+         * [T-gateway-sync-singleflight] App start, onboarding and provider detail
+         * can all call startSync at once on first launch. Concurrent registration
+         * overwrites the device token; the losing sync then saves a token that is
+         * already dead, and chat 401s until the next restart. Serialize instead.
+         */
+        private val syncMutex = Mutex()
 
         /**
          * Launch a background catalog sync. Shared by MinisApp.onCreate (first
@@ -178,7 +188,9 @@ class GatewaySync(
         _sharedState.value = result
     }
 
-    suspend fun sync(): SyncResult {
+    suspend fun sync(): SyncResult = syncMutex.withLock { syncLocked() }
+
+    private suspend fun syncLocked(): SyncResult {
         val identity = try {
             client.ensureDevice()
         } catch (e: Exception) {

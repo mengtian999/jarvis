@@ -74,6 +74,11 @@ final class GatewayClient: @unchecked Sendable {
     /// Dedicated URLSession (30s timeout; gateway calls are quick).
     private let session: URLSession
 
+    /// [T-ios-gateway-helper-timeout] Helper chat calls (translate / compact /
+    /// vision / title) can run long on big transcripts; 60s cut them off and
+    /// forced split-retry or a provider fallback. Only these use the wide one.
+    private let helperSession: URLSession
+
     /// Keychain service/account for persisting the device identity JSON.
     private static let kcService = "com.jarvis.app.gateway"
     private static let kcAccount = "device-identity"
@@ -92,12 +97,18 @@ final class GatewayClient: @unchecked Sendable {
             as? String) ?? "0.0.1"
         if let session {
             self.session = session
+            self.helperSession = session
         } else {
             let config = URLSessionConfiguration.default
             config.timeoutIntervalForRequest = 30
             config.timeoutIntervalForResource = 60
             config.httpMaximumConnectionsPerHost = 2
             self.session = URLSession(configuration: config)
+            let helperConfig = URLSessionConfiguration.default
+            helperConfig.timeoutIntervalForRequest = 300
+            helperConfig.timeoutIntervalForResource = 360
+            helperConfig.httpMaximumConnectionsPerHost = 2
+            self.helperSession = URLSession(configuration: helperConfig)
         }
     }
 
@@ -227,7 +238,7 @@ final class GatewayClient: @unchecked Sendable {
         request.httpBody = try JSONSerialization.data(withJSONObject: body)
         sign(&request)
 
-        let (data, _) = try await send(request)
+        let (data, _) = try await send(request, long: true)
         guard let json = try? JSONSerialization.jsonObject(with: data) as? [String: Any],
               let choices = json["choices"] as? [[String: Any]],
               let message = choices.first?["message"] as? [String: Any],
@@ -261,7 +272,7 @@ final class GatewayClient: @unchecked Sendable {
         request.httpBody = try JSONSerialization.data(withJSONObject: body)
         sign(&request)
 
-        let (data, _) = try await send(request)
+        let (data, _) = try await send(request, long: true)
         guard let json = try? JSONSerialization.jsonObject(with: data) as? [String: Any],
               let choices = json["choices"] as? [[String: Any]],
               let message = choices.first?["message"] as? [String: Any]
@@ -319,7 +330,7 @@ final class GatewayClient: @unchecked Sendable {
         request.httpBody = try JSONSerialization.data(withJSONObject: body)
         sign(&request)
 
-        let (data, _) = try await send(request)
+        let (data, _) = try await send(request, long: true)
         guard let json = try? JSONSerialization.jsonObject(with: data) as? [String: Any],
               let choices = json["choices"] as? [[String: Any]],
               let message = choices.first?["message"] as? [String: Any]
@@ -361,8 +372,8 @@ final class GatewayClient: @unchecked Sendable {
     // MARK: - Private Helpers
 
     /// Send a signed request, handling 401 (token expired) by clearing identity.
-    private func send(_ request: URLRequest) async throws -> (Data, HTTPURLResponse) {
-        let (data, response) = try await session.data(for: request)
+    private func send(_ request: URLRequest, long: Bool = false) async throws -> (Data, HTTPURLResponse) {
+        let (data, response) = try await (long ? helperSession : session).data(for: request)
         guard let http = response as? HTTPURLResponse else {
             throw GatewayError.requestFailed(status: 0, message: "No HTTP response")
         }

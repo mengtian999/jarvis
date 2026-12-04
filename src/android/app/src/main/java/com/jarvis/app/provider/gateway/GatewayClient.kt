@@ -37,6 +37,16 @@ class GatewayClient(
             .connectTimeout(30_000L, TimeUnit.MILLISECONDS)
             .readTimeout(60_000L, TimeUnit.MILLISECONDS)
             .build()
+
+        /**
+         * [T-android-gateway-helper-timeout] Non-stream helper calls (translate /
+         * compact / vision / title) run long on big transcripts; the shared 60s
+         * read timeout cut them off and forced split-retry or fallback. Only
+         * these calls use the wide client - models/quota stay on 60s.
+         */
+        val helperHttpClient: OkHttpClient = defaultHttpClient.newBuilder()
+            .readTimeout(300_000L, TimeUnit.MILLISECONDS)
+            .build()
     }
 
     /** Anonymous device identity for the Jarvis model gateway (§1.2). */
@@ -187,7 +197,7 @@ class GatewayClient(
             .header("Authorization", "Bearer ${id.token}")
             .build()
             .let { sign(it) }
-        val resp = executeRequest(request)
+        val resp = executeRequest(request, helperHttpClient)
         resp.optJSONArray("choices")?.optJSONObject(0)?.optJSONObject("message")?.optString("content") ?: ""
     }
 
@@ -228,7 +238,7 @@ class GatewayClient(
             .header("Authorization", "Bearer ${id.token}")
             .build()
             .let { sign(it) }
-        val resp = executeRequest(request)
+        val resp = executeRequest(request, helperHttpClient)
         resp.optJSONArray("choices")?.optJSONObject(0)?.optJSONObject("message")?.optString("content") ?: ""
     }
 
@@ -267,9 +277,9 @@ class GatewayClient(
 
     // MARK: - Private Helpers
 
-    private suspend fun executeRequest(request: Request): JSONObject = withContext(Dispatchers.IO) {
+    private suspend fun executeRequest(request: Request, client: OkHttpClient = okHttpClient): JSONObject = withContext(Dispatchers.IO) {
         try {
-            val response = okHttpClient.newCall(request).execute()
+            val response = client.newCall(request).execute()
             if (response.code == 401) {
                 clearIdentity()
                 throw GatewayException("Token invalid — re-registration required")
