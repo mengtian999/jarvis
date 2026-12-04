@@ -37,7 +37,7 @@ concurrency:
 jobs:
   sync-release:
     runs-on: ubuntu-latest
-    timeout-minutes: 300
+    timeout-minutes: 420
     env:
       GITEE_OWNER: dreamsky111333      # Gitee 仓库空间地址
       GITEE_REPO: jarvis               # Gitee 仓库路径
@@ -127,11 +127,13 @@ jobs:
             # Gitee 官方上传附件端点：POST /releases/{release_id}/attach_files，
             # multipart 表单字段为 file（文件名取自文件本身）；境外链路慢，必须设超时防挂死
             resp=$(mktemp)
-            if ! curl -sS --connect-timeout 15 --max-time 1800 --retry 2 \
-              -o "$resp" -w '%{http_code}' -X POST \
-              -F "access_token=${GITEE_TOKEN}" \
-              -F "file=@${f}" \
-              "${API}/releases/${RELEASE_ID}/attach_files" | grep -q '^2'; then
+if ! curl -sS --connect-timeout 15 --max-time 5400 --retry 3 \
+  --speed-limit 20480 --speed-time 180 \
+  -o "$resp" -w '%{http_code}' -X POST \
+  -F "access_token=${GITEE_TOKEN}" \
+  -F "file=@${f}" \
+  "${API}/releases/${RELEASE_ID}/attach_files" | grep -q '^2'; then
+
               echo "${fname}" >> "$failfile"
               echo "::warning::${fname} 上传失败：$(head -c 300 "$resp")"
             fi
