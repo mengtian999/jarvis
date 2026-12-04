@@ -60,3 +60,9 @@ flutter_assets/
 *.lock
 # App Store marketing screenshots (force-tracked)
 !asc/screenshots/**/*.png
+
+# local scratch
+dumptext.py
+long_prompt.txt
+首启对话.txt
+docs/本地文档不上传.txt
