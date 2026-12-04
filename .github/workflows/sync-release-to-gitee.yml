@@ -114,22 +114,37 @@ jobs:
               continue
             fi
             echo "上传 ${fname} ..."
-            # Gitee 附件上传为 multipart 表单，单个文件传失败可重跑补传
-            if ! curl -sfS --retry 2 -X POST \
+            # Gitee 附件上传为 multipart 表单；境外链路慢，必须设超时防挂死
+            resp=$(mktemp)
+            if ! curl -sS --connect-timeout 15 --max-time 1800 --retry 2 \
+              -o "$resp" -w '%{http_code}' -X POST \
               -H "Authorization: token ${GITEE_TOKEN}" \
               -F "access_token=${GITEE_TOKEN}" \
               -F "name=${fname}" \
               -F "file=@${f}" \
-              "${API}/releases/${RELEASE_ID}/upload"; then
+              "${API}/releases/${RELEASE_ID}/upload" | grep -q '^2'; then
               echo "${fname}" >> "$failfile"
+              echo "::warning::${fname} 上传失败：$(head -c 300 "$resp")"
             fi
+            rm -f "$resp"
           done
           if [ -s "$failfile" ]; then
-            echo "::error::以下附件上传失败：$(paste -sd, "$failfile")"
+            echo "::error::以下附件上传失败：$(paste -sd, "$failfile")（重跑本工作流可断点补传）"
             exit 1
           fi
 
           # ---------- 5. 校验 ----------
           echo "Gitee 发行版当前附件："
-          curl -sS "${API}/releases/tags/${TAG}?${AUTH}" | jq -r '.assets[]?.name'
+          final_assets=$(curl -sS "${API}/releases/tags/${TAG}?${AUTH}")
+          echo "$final_assets" | jq -r '.assets[]?.name'
+          # 逐个确认本地下载过的附件确实已存在于 Gitee，防止静默失败
+          missing=0
+          for f in assets/*; do
+            fname=$(basename "$f")
+            if ! echo "$final_assets" | jq -e --arg n "$fname" '.assets[]? | select(.name == $n)' > /dev/null; then
+              echo "::error::校验失败：${fname} 未出现在 Gitee 附件列表中"
+              missing=1
+            fi
+          done
+          [ "$missing" = "0" ] || exit 1
           echo "完成。查看：https://gitee.com/${GITEE_OWNER}/${GITEE_REPO}/releases"
