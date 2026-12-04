@@ -52,6 +52,9 @@ jobs:
         run: |
           set -euo pipefail
 
+          # 令牌缺失时第一步查询就会失败且报错难懂，先显式暴露
+          [ -n "${GITEE_TOKEN}" ] || { echo "::error::未配置 GITEE_TOKEN secret"; exit 1; }
+
           API="https://gitee.com/api/v5/repos/${GITEE_OWNER}/${GITEE_REPO}"
           AUTH="access_token=${GITEE_TOKEN}"
 
@@ -68,9 +71,9 @@ jobs:
           COMMIT=$(gh api "repos/${GITHUB_REPOSITORY}/git/refs/tags/${TAG}" --jq '.object.sha')
           objtype=$(gh api "repos/${GITHUB_REPOSITORY}/git/tags/${COMMIT}" --jq '.object.type' 2>/dev/null || true)
           [ "$objtype" = "commit" ] && COMMIT=$(gh api "repos/${GITHUB_REPOSITORY}/git/tags/${COMMIT}" --jq '.object.sha')
-          tries=$(( MIRROR_WAIT_MINUTES * 2 ))
+          tries=$(( MIRROR_WAIT_MINUTES ))
           for i in $(seq 1 "$tries"); do
-            code=$(curl -sS -o /dev/null -w '%{http_code}' "${API}/commits/${COMMIT}" || echo 000)
+            code=$(curl -sS -o /dev/null -w '%{http_code}' "${API}/commits/${COMMIT}?${AUTH}" || echo 000)
             [ "$code" = "200" ] && { echo "镜像已同步到 release commit（第 $i 次探测）"; break; }
             [ "$i" = "$tries" ] && { echo "::error::等待 ${MIRROR_WAIT_MINUTES} 分钟后镜像仍未同步 ${TAG}，可稍后手动重跑本工作流（填 tag=${TAG}），已有附件会自动跳过"; exit 1; }
             echo "镜像尚未同步（第 $i/$tries 次），60 秒后重试"
@@ -84,8 +87,8 @@ jobs:
           RELEASE_ID=$(jq -r '.id // empty' gitee_rel.json)
           if [ -z "$RELEASE_ID" ]; then
             echo "Gitee 上还没有 ${TAG} 的 Release，创建中"
-            jq -n --arg tag "$TAG" --arg name "$NAME" --arg body "$BODY" --arg pre "$PRERELEASE" \
-              '{tag_name:$tag, name:$name, body:$body, target_commitish:$tag, prerelease:($pre == "true")}' > create.json
+            jq -n --arg tag "$TAG" --arg name "$NAME" --arg body "$BODY" --arg pre "$PRERELEASE" --arg commit "$COMMIT" \
+              '{tag_name:$tag, name:$name, body:$body, target_commitish:$commit, prerelease:($pre == "true")}' > create.json
             code=$(curl -sS -o gitee_rel.json -w '%{http_code}' -X POST \
               -H 'Content-Type: application/json' --data-binary @create.json \
               "${API}/releases?${AUTH}")
@@ -100,9 +103,16 @@ jobs:
 
           # ---------- 4. 下载 GitHub 附件并逐个上传 ----------
           rm -rf assets && mkdir -p assets
-          # Release 没有附件时 gh 会报错退出，这属正常情况
-          gh release download "${TAG}" --repo "${GITHUB_REPOSITORY}" --dir assets --clobber \
-            || echo "（该 Release 没有附件，跳过下载）"
+          # 用第 1 步保存的元数据判断附件数量；有附件时下载失败必须暴露，不能静默
+          ASSET_COUNT=$(jq '.assets | length' gh_release.json)
+          if [ "$ASSET_COUNT" -eq 0 ]; then
+            echo "该 Release 没有附件，跳过下载"
+          else
+            echo "GitHub 侧共 ${ASSET_COUNT} 个附件，开始下载"
+            gh release download "${TAG}" --repo "${GITHUB_REPOSITORY}" --dir assets --clobber
+            downloaded=$(ls -1 assets | wc -l)
+            [ "$downloaded" -eq "$ASSET_COUNT" ] || { echo "::error::附件下载不完整：期望 ${ASSET_COUNT} 个，实际下载 ${downloaded} 个"; exit 1; }
+          fi
 
           shopt -s nullglob
           failfile=$(mktemp)
