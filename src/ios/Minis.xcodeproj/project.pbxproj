@@ -3507,7 +3507,7 @@ E5BRAND01F /* BitJarvisBrand.swift */ = {isa = PBXFileReference; lastKnownFileTy
 					"@executable_path/Frameworks",
 				);
 				LIBRARY_SEARCH_PATHS = "$(SRCROOT)/../../deps/libs";
-				MARKETING_VERSION = 1.13;
+				MARKETING_VERSION = 1.14;
 				OTHER_LDFLAGS = (
 					"-lish_emu",
 					"-lish",
@@ -3567,7 +3567,7 @@ E5BRAND01F /* BitJarvisBrand.swift */ = {isa = PBXFileReference; lastKnownFileTy
 					"@executable_path/Frameworks",
 				);
 				LIBRARY_SEARCH_PATHS = "$(SRCROOT)/../../deps/libs";
-				MARKETING_VERSION = 1.13;
+				MARKETING_VERSION = 1.14;
 				OTHER_LDFLAGS = (
 					"-lish_emu",
 					"-lish",
@@ -3602,7 +3602,7 @@ E5BRAND01F /* BitJarvisBrand.swift */ = {isa = PBXFileReference; lastKnownFileTy
 					"@executable_path/Frameworks",
 					"@executable_path/../../Frameworks",
 				);
-				MARKETING_VERSION = 1.13;
+				MARKETING_VERSION = 1.14;
 				PRODUCT_BUNDLE_IDENTIFIER = com.bitjarvis.app.ShareExtension;
 				PRODUCT_NAME = "$(TARGET_NAME)";
 				SKIP_INSTALL = YES;
@@ -3633,7 +3633,7 @@ E5BRAND01F /* BitJarvisBrand.swift */ = {isa = PBXFileReference; lastKnownFileTy
 					"@executable_path/Frameworks",
 					"@executable_path/../../Frameworks",
 				);
-				MARKETING_VERSION = 1.13;
+				MARKETING_VERSION = 1.14;
 				PRODUCT_BUNDLE_IDENTIFIER = com.bitjarvis.app.ShareExtension;
 				PRODUCT_NAME = "$(TARGET_NAME)";
 				SKIP_INSTALL = YES;
@@ -3660,7 +3660,7 @@ E5BRAND01F /* BitJarvisBrand.swift */ = {isa = PBXFileReference; lastKnownFileTy
 					"@executable_path/Frameworks",
 					"@executable_path/../../Frameworks",
 				);
-				MARKETING_VERSION = 1.13;
+				MARKETING_VERSION = 1.14;
 				PRODUCT_BUNDLE_IDENTIFIER = com.bitjarvis.app.FileProvider;
 				PRODUCT_NAME = "$(TARGET_NAME)";
 				SKIP_INSTALL = YES;
@@ -3691,7 +3691,7 @@ E5BRAND01F /* BitJarvisBrand.swift */ = {isa = PBXFileReference; lastKnownFileTy
 					"@executable_path/Frameworks",
 					"@executable_path/../../Frameworks",
 				);
-				MARKETING_VERSION = 1.13;
+				MARKETING_VERSION = 1.14;
 				PRODUCT_BUNDLE_IDENTIFIER = com.bitjarvis.app.FileProvider;
 				PRODUCT_NAME = "$(TARGET_NAME)";
 				SKIP_INSTALL = YES;
@@ -3718,7 +3718,7 @@ E5BRAND01F /* BitJarvisBrand.swift */ = {isa = PBXFileReference; lastKnownFileTy
 					"@executable_path/Frameworks",
 					"@executable_path/../../Frameworks",
 				);
-				MARKETING_VERSION = 1.13;
+				MARKETING_VERSION = 1.14;
 				PRODUCT_BUNDLE_IDENTIFIER = com.bitjarvis.app.AgentWidget;
 				PRODUCT_NAME = "$(TARGET_NAME)";
 				SKIP_INSTALL = YES;
@@ -3749,7 +3749,7 @@ E5BRAND01F /* BitJarvisBrand.swift */ = {isa = PBXFileReference; lastKnownFileTy
 					"@executable_path/Frameworks",
 					"@executable_path/../../Frameworks",
 				);
-				MARKETING_VERSION = 1.13;
+				MARKETING_VERSION = 1.14;
 				PRODUCT_BUNDLE_IDENTIFIER = com.bitjarvis.app.AgentWidget;
 				PRODUCT_NAME = "$(TARGET_NAME)";
 				SKIP_INSTALL = YES;
