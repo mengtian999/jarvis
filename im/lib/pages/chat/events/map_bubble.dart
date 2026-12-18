@@ -3,14 +3,10 @@
 //
 // SPDX-License-Identifier: AGPL-3.0-or-later
 
-import 'package:bitjarvis/l10n/l10n.dart';
 import 'package:flutter/material.dart';
-import 'package:flutter_map/flutter_map.dart';
-import 'package:latlong2/latlong.dart';
+import 'package:maplibre_gl/maplibre_gl.dart';
 
-import '../../../config/app_config.dart';
-
-class MapBubble extends StatelessWidget {
+class MapBubble extends StatefulWidget {
   final double latitude;
   final double longitude;
   final double zoom;
@@ -31,73 +27,50 @@ class MapBubble extends StatelessWidget {
   });
 
   @override
-  Widget build(BuildContext context) {
-    final theme = Theme.of(context);
+  MapBubbleState createState() => MapBubbleState();
+}
 
+class MapBubbleState extends State<MapBubble> {
+  MapLibreMapController? controller;
+
+  static const _style = MapLibreStyles.openfreemapLiberty;
+
+  Future<void> _onStyleLoaded() async {
+    final controller = this.controller;
+    if (controller == null) return;
+    await controller.addSymbol(
+      SymbolOptions(
+        geometry: LatLng(widget.latitude, widget.longitude),
+        iconImage: 'marker',
+        iconSize: 1.2,
+        iconAnchor: 'bottom',
+      ),
+    );
+  }
+
+  @override
+  void dispose() {
+    controller = null;
+    super.dispose();
+  }
+
+  @override
+  Widget build(BuildContext context) {
     return Container(
-      constraints: BoxConstraints.loose(Size(width, height)),
+      constraints: BoxConstraints.loose(Size(widget.width, widget.height)),
       child: AspectRatio(
-        aspectRatio: width / height,
-        child: Stack(
-          children: <Widget>[
-            FlutterMap(
-              options: MapOptions(
-                initialCenter: LatLng(latitude, longitude),
-                initialZoom: zoom,
-              ),
-              children: [
-                TileLayer(
-                  maxZoom: 20,
-                  minZoom: 0,
-                  urlTemplate:
-                      'https://{s}.tile.openstreetmap.org/{z}/{x}/{y}.png',
-                  userAgentPackageName: AppConfig.appId,
-                  subdomains: const ['a', 'b', 'c'],
-                ),
-                MarkerLayer(
-                  rotate: true,
-                  markers: [
-                    Marker(
-                      point: LatLng(latitude, longitude),
-                      width: 30,
-                      height: 30,
-                      child: Transform.translate(
-                        // No idea why the offset has to be like this, instead of -15
-                        // It has been determined by trying out, though, that this yields
-                        // the tip of the location pin to be static when zooming.
-                        // Might have to do with psychological perception of where the tip exactly is
-                        offset: const Offset(0, -12.5),
-                        child: const Icon(
-                          Icons.location_pin,
-                          color: Colors.red,
-                          size: 30,
-                        ),
-                      ),
-                    ),
-                  ],
-                ),
-              ],
-            ),
-            Container(
-              alignment: Alignment.bottomRight,
-              child: Text(
-                ' © OpenStreetMap contributors ',
-                style: TextStyle(
-                  color: theme.brightness == Brightness.dark
-                      ? Colors.white
-                      : Colors.black,
-                  backgroundColor: theme.appBarTheme.backgroundColor,
-                ),
-              ),
-            ),
-            Material(
-              color: Colors.transparent,
-              child: Tooltip(
-                message: L10n.of(context).openInMaps,
-                child: InkWell(onTap: onTap, child: SizedBox.expand()),
-              ),
-            ),
-          ],
+        aspectRatio: widget.width / widget.height,
+        child: MapLibreMap(
+          styleString: _style,
+          initialCameraPosition: CameraPosition(
+            target: LatLng(widget.latitude, widget.longitude),
+            zoom: widget.zoom,
+          ),
+          onMapCreated: (c) => controller = c,
+          onStyleLoadedCallback: _onStyleLoaded,
+          onMapClick: (_, _) => widget.onTap?.call(),
+          compassEnabled: false,
+          annotationConsumeTapEvents: const <AnnotationType>[],
         ),
       ),
     );

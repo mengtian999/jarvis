@@ -1,0 +1,29 @@
+// Patch: force plugin subprojects to Java 11 bytecode so maplibre_gl
+// (declares Java 21) compiles under the JDK 17 toolchain used here.
+// plugins.withId fires before the plugin's own android{} block only for
+// plugins applied later; for maplibre_gl the android block is already
+// applied, so also patch at evaluation via `project.plugins.withId` from
+// the root before child evaluation — Gradle guarantees withId callbacks
+// run even if the plugin was already applied.
+def forcedJvmTarget = "11"
+
+subprojects { sub ->
+    sub.plugins.withId("org.jetbrains.kotlin.android") {
+        def kotlinExt = sub.extensions.findByName("kotlin")
+        if (kotlinExt != null) {
+            kotlinExt.compilerOptions.jvmTarget.set(
+                org.jetbrains.kotlin.gradle.dsl.JvmTarget.fromTarget(forcedJvmTarget))
+        }
+    }
+    ["com.android.library", "com.android.application"].each { pid ->
+        sub.plugins.withId(pid) {
+            def androidExt = sub.extensions.findByName("android")
+            if (androidExt != null) {
+                androidExt.compileOptions {
+                    sourceCompatibility JavaVersion.VERSION_11
+                    targetCompatibility JavaVersion.VERSION_11
+                }
+            }
+        }
+    }
+}
