@@ -264,6 +264,11 @@ class MinisApp : Application(), ImageLoaderFactory {
         // the exact launch where the user is trying to read the crash files.
         AppLogger.primeContext(this)
 
+        // [T-content-pack] 内容热更层的指针要早于任何 assets 读取方：
+        // BashismDetector 这类 object 一旦加载就把规则表缓存在内存里，
+        // 之后再换目录它也不会重读。纯文件读，不碰 DB；失败就全部走 assets。
+        com.jarvis.app.update.ContentPack.init(this)
+
         // [T-codex-fast-mode] Capture the app context + warm the Fast Mode
         // flag cache so the provider layer (no Context) can read it at
         // request-build time — including offload / title-gen calls that
@@ -506,6 +511,14 @@ class MinisApp : Application(), ImageLoaderFactory {
         // scheduling must never prevent the rest of application startup.
         runCatching { com.jarvis.app.update.WifiUpdateScheduler.schedule(this) }
             .onFailure { Log.w("MinisApp", "Wi-Fi update scheduling failed: ${it.message}") }
+
+        // [T-content-pack] 内容 + 官方 skills 的自动同步：24h 一次，后台跑，
+        // 失败静默。放在这里而不是更早：它要读 skillRepository，也必须
+        // 让启动路径先走完——同步包晚到一次，没有任何代价。
+        kotlinx.coroutines.CoroutineScope(kotlinx.coroutines.Dispatchers.IO).launch {
+            runCatching { com.jarvis.app.update.ContentPack.syncIfDue(this@MinisApp, skillRepository) }
+                .onFailure { Log.w("MinisApp", "content sync failed: ${it.message}") }
+        }
 
         // Register global /var/jarvis/{memory,skills,shared} bind mounts up-front
         // so direct file I/O tools (file_read) resolve these paths even before

@@ -2,6 +2,7 @@ package com.jarvis.app.agent.shell
 
 import android.content.Context
 import android.util.Log
+import com.jarvis.app.update.ContentPack
 import org.json.JSONObject
 import java.util.regex.Pattern
 
@@ -56,8 +57,9 @@ object BashismDetector {
         synchronized(this) {
             if (loaded) return
             rules = try {
-                val json = context.assets.open("bashism/bashism_rules.json")
-                    .bufferedReader().use { it.readText() }
+                // 先看内容热更层（签名包下发的规则表），没有就回退安装包里的 assets。
+                // 路径约定不变，换的是读取口。
+                val json = ContentPack.readText(context, "bashism/bashism_rules.json")
                 parseRules(json)
             } catch (e: Exception) {
                 Log.e(TAG, "bashism_rules.json missing or malformed — detector disabled", e)

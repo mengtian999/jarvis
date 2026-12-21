@@ -431,6 +431,12 @@ class SkillRepository(private val context: Context) {
      */
     fun skillMdPath(id: String): String = "/var/jarvis/skills/$id/SKILL.md"
 
+    /**
+     * 官方内容同步用：解析出的 id 未必等于包里的目录名，
+     * 附属文件（references/、scripts/）要按真实 id 落到同一棵树下。
+     */
+    fun skillDir(id: String): File = File(skillsDir, id)
+
     // -- Import from Zip Archive --
 
     /**
