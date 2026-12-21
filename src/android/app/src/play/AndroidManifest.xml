@@ -1,0 +1,78 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!--
+  [T-play-store] Google Play 渠道专用 manifest。
+  src/main 保持原样给官网（full）用，这里只做减法 + 两处覆盖。
+
+  移除的每一项都有对应政策条款，写进 main 就等于自证违规：
+    MANAGE_EXTERNAL_STORAGE   All files access：只认文件管理器/备份/杀毒/文档/迁移/搜索六类用途
+    REQUEST_INSTALL_PACKAGES  明确禁止自更新、禁止装 APK
+    AccessibilityService      只能服务残障用户，不得自动化其他 App
+    NotificationListenerService  跨 App 通知读取，需单独申报且用途受限
+    SYSTEM_ALERT_WINDOW       特殊权限，首版不报，降低审核面
+    READ/WRITE_CONTACTS       与核心功能无关的敏感数据权限
+    READ/WRITE_CALENDAR       同上
+    ACCESS_*_LOCATION         同上
+    moe.shizuku.*            依赖第三方特权应用的跨进程能力
+    SCHEDULE_EXACT_ALARM      限闹钟/日历类；定时任务降级为 WorkManager
+    REQUEST_IGNORE_BATTERY_OPTIMIZATIONS  限特定应用类型，需申报
+
+  foregroundServiceType 必须换成真实用途：main 里的 mediaPlayback 是绕 6h
+  dataSync 上限用的手段（见 main 注释），Play 审核只认申报值和实际用途一致。
+-->
+<manifest xmlns:android="http://schemas.android.com/apk/res/android"
+    xmlns:tools="http://schemas.android.com/tools">
+
+    <uses-permission android:name="android.permission.MANAGE_EXTERNAL_STORAGE" tools:node="remove" />
+    <uses-permission android:name="android.permission.REQUEST_INSTALL_PACKAGES" tools:node="remove" />
+    <uses-permission android:name="android.permission.SYSTEM_ALERT_WINDOW" tools:node="remove" />
+    <uses-permission android:name="android.permission.READ_CONTACTS" tools:node="remove" />
+    <uses-permission android:name="android.permission.WRITE_CONTACTS" tools:node="remove" />
+    <uses-permission android:name="android.permission.READ_CALENDAR" tools:node="remove" />
+    <uses-permission android:name="android.permission.WRITE_CALENDAR" tools:node="remove" />
+    <uses-permission android:name="android.permission.ACCESS_FINE_LOCATION" tools:node="remove" />
+    <uses-permission android:name="android.permission.ACCESS_COARSE_LOCATION" tools:node="remove" />
+    <uses-permission android:name="android.permission.ACCESS_MEDIA_LOCATION" tools:node="remove" />
+    <uses-permission android:name="moe.shizuku.manager.permission.API_V23" tools:node="remove" />
+    <uses-permission android:name="android.permission.SCHEDULE_EXACT_ALARM" tools:node="remove" />
+    <uses-permission android:name="android.permission.REQUEST_IGNORE_BATTERY_OPTIMIZATIONS" tools:node="remove" />
+    <uses-permission android:name="android.permission.FOREGROUND_SERVICE_MEDIA_PLAYBACK" tools:node="remove" />
+    <uses-permission android:name="android.permission.READ_EXTERNAL_STORAGE" tools:node="remove" />
+    <uses-permission android:name="android.permission.WRITE_EXTERNAL_STORAGE" tools:node="remove" />
+
+    <uses-permission android:name="android.permission.FOREGROUND_SERVICE_DATA_SYNC" />
+
+    <application
+        android:requestLegacyExternalStorage="false"
+        android:preserveLegacyExternalStorage="false"
+        tools:replace="android:requestLegacyExternalStorage,android:preserveLegacyExternalStorage">
+        <!-- mediaPlayback → dataSync。Play 版不跑 6h 以上的后台会话。 -->
+        <service
+            android:name=".service.AgentForegroundService"
+            android:exported="false"
+            android:foregroundServiceType="dataSync"
+            tools:replace="android:foregroundServiceType" />
+
+        <!-- 自更新安装器，Play 包不能有 -->
+        <activity
+            android:name=".update.UpdateReadyActivity"
+            tools:node="remove" />
+
+        <!-- geolocator 插件带进来的 FGS 声明；Play 包没定位权限，一并删掉 -->
+        <service
+            android:name="com.baseflow.geolocator.GeolocatorLocationService"
+            tools:node="remove" />
+
+        <service
+            android:name=".accessibility.MinisAccessibilityService"
+            tools:node="remove" />
+
+        <service
+            android:name=".offload.MinisNotificationListenerService"
+            tools:node="remove" />
+
+        <provider
+            android:name="rikka.shizuku.ShizukuProvider"
+            tools:node="remove" />
+    </application>
+
+</manifest>

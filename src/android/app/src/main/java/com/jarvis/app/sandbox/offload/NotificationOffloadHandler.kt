@@ -20,6 +20,7 @@ import com.jarvis.app.offload.MinisNotificationListenerService
 import com.jarvis.app.offload.OffloadPermissionManager
 import com.jarvis.app.offload.ScheduledNotificationReceiver
 import com.jarvis.app.offload.ScheduledNotificationStore
+import com.jarvis.app.util.setExactOrInexact
 import com.jarvis.app.sandbox.NativeOffloadHandler
 import com.jarvis.app.sandbox.NativeOffloadRequest
 import com.jarvis.app.sandbox.NativeOffloadResult
@@ -275,7 +276,7 @@ class NotificationOffloadHandler(private val context: Context) : NativeOffloadHa
         )
         val am = context.getSystemService(Context.ALARM_SERVICE) as AlarmManager
         try {
-            am.setExactAndAllowWhileIdle(AlarmManager.RTC_WAKEUP, triggerAtMs, pi)
+            am.setExactOrInexact(AlarmManager.RTC_WAKEUP, triggerAtMs, pi)
         } catch (e: SecurityException) {
             val errBody = JSONObject().put("error", "exact_alarm_denied")
                 .put("message", "Exact alarms blocked. On Android 14+ grant 'Alarms & reminders' in Settings; on Xiaomi/Huawei/Oppo/OnePlus/Vivo also enable autostart and disable battery optimization. Underlying: ${e.message}")

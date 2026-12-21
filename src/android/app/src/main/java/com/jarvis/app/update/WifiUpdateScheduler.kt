@@ -9,6 +9,7 @@ import androidx.work.NetworkType
 import androidx.work.OneTimeWorkRequestBuilder
 import androidx.work.PeriodicWorkRequestBuilder
 import androidx.work.WorkManager
+import com.jarvis.app.Capabilities
 import java.util.concurrent.TimeUnit
 
 object WifiUpdateScheduler {
@@ -23,6 +24,8 @@ object WifiUpdateScheduler {
         .build()
 
     fun schedule(context: Context) {
+        // [T-play-store] Play 包不能自己装 APK，后台预下载也就没意义了。
+        if (!Capabilities.selfUpdate) return
         val manager = WorkManager.getInstance(context.applicationContext)
         val periodic = PeriodicWorkRequestBuilder<WifiUpdateWorker>(24, TimeUnit.HOURS)
             .setConstraints(constraints())

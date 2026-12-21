@@ -276,7 +276,7 @@ import com.jarvis.app.ui.theme.ChatColors
 import com.jarvis.app.ui.components.MinisTextButton
 
 @Composable
-internal fun AssistantHeader(roleId: String? = null, modelDisplayName: String? = null) {
+internal fun AssistantHeader(roleId: String? = null, modelDisplayName: String? = null, onReport: (() -> Unit)? = null) {
     // [T-role-message-level] Per-message persona: resolve the roleId carried
     // by THIS message's header flat item against the live snapshot (→ default
     // on orphan refs / legacy null). Reading snapshotRoles makes the header
@@ -358,6 +358,23 @@ internal fun AssistantHeader(roleId: String? = null, modelDisplayName: String? =
                     )
                     .padding(horizontal = 5.dp, vertical = 1.dp),
             )
+        }
+        // [T-play-store-ai-report] Play 生成式 AI 政策：应用内可举报冒犯内容。
+        // 点开 ReportReplySheet，写本地 JSON，不联网。
+        if (onReport != null) {
+            Spacer(modifier = Modifier.width(8.dp))
+            Row(
+                modifier = Modifier
+                    .clip(RoundedCornerShape(8.dp))
+                    .clickable(onClick = { onReport() })
+                    .padding(horizontal = 4.dp, vertical = 2.dp),
+            ) {
+                Text(
+                    text = "举报",
+                    fontSize = 11.sp,
+                    color = MaterialTheme.colorScheme.onSurfaceVariant,
+                )
+            }
         }
     }
 }

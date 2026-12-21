@@ -66,6 +66,7 @@ import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import androidx.compose.ui.res.stringResource
 import com.jarvis.app.BuildConfig
+import com.jarvis.app.Capabilities
 import com.jarvis.app.R
 import com.jarvis.app.ui.components.openExternalUrl
 import com.jarvis.app.i18n.uppercaseForDisplay
@@ -233,13 +234,16 @@ fun SettingsScreen(
                     subtitle = stringResource(R.string.settings_shared_folders_subtitle),
                     onClick = onSharedFoldersClick,
                 )
-                SettingsItem(
-                    icon = Icons.Outlined.FolderShared,
-                    iconColor = Color(0xFFFF9500),
-                    title = stringResource(R.string.settings_mount_external_folders),
-                    subtitle = stringResource(R.string.settings_mount_external_folders_subtitle),
-                    onClick = onMountedFoldersClick,
-                )
+                // [T-play-store] 挂载依赖 MANAGE_EXTERNAL_STORAGE，Play 包没有这个权限，入口不挂。
+                if (Capabilities.allFilesAccess) {
+                    SettingsItem(
+                        icon = Icons.Outlined.FolderShared,
+                        iconColor = Color(0xFFFF9500),
+                        title = stringResource(R.string.settings_mount_external_folders),
+                        subtitle = stringResource(R.string.settings_mount_external_folders_subtitle),
+                        onClick = onMountedFoldersClick,
+                    )
+                }
                 SettingsItem(
                     icon = Icons.Outlined.Backup,
                     iconColor = Color(0xFF34C759),
@@ -251,15 +255,18 @@ fun SettingsScreen(
             }
 
             // -- Permissions --
-            SettingsSection(title = stringResource(R.string.settings_section_permissions)) {
-                SettingsItem(
-                    icon = Icons.Outlined.Shield,
-                    iconColor = Color(0xFF007AFF),
-                    title = stringResource(R.string.settings_section_permissions),
-                    subtitle = stringResource(R.string.settings_permissions_subtitle),
-                    onClick = onPermissionsClick,
-                    showDivider = false,
-                )
+            // [T-play-store] Play 包的敏感权限全部剥掉了，这页只剩一堆"未授予"，整节不渲染。
+            if (!Capabilities.storeBuild) {
+                SettingsSection(title = stringResource(R.string.settings_section_permissions)) {
+                    SettingsItem(
+                        icon = Icons.Outlined.Shield,
+                        iconColor = Color(0xFF007AFF),
+                        title = stringResource(R.string.settings_section_permissions),
+                        subtitle = stringResource(R.string.settings_permissions_subtitle),
+                        onClick = onPermissionsClick,
+                        showDivider = false,
+                    )
+                }
             }
 
             // -- Background & Notifications (T50) --

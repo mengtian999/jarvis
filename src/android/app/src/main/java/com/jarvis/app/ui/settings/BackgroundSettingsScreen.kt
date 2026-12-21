@@ -55,6 +55,7 @@ import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import androidx.lifecycle.Lifecycle
 import androidx.lifecycle.LifecycleEventObserver
+import com.jarvis.app.Capabilities
 import com.jarvis.app.MinisApp
 import com.jarvis.app.R
 import com.jarvis.app.power.PowerOptimizationManager
@@ -166,12 +167,14 @@ fun BackgroundSettingsScreen(onBack: () -> Unit) {
             BgFooter(stringResource(R.string.settings_task_notifications_footer))
 
             // T-bg-overlay phase 2: floating tool-status overlay toggle.
-            // Tapping ON without SYSTEM_ALERT_WINDOW deep-links the user to
-            // the system "Display over other apps" screen; canDrawOverlays
-            // is re-polled on ON_RESUME so flipping the system grant
-            // immediately makes the UI reflect ready-to-use state.
-            Spacer(Modifier.size(8.dp))
-            BgToggleRow(
+            // [T-play-store] Play 包没有 SYSTEM_ALERT_WINDOW，整个开关不挂。
+            if (Capabilities.overlay) {
+                // Tapping ON without SYSTEM_ALERT_WINDOW deep-links the user to
+                // the system "Display over other apps" screen; canDrawOverlays
+                // is re-polled on ON_RESUME so flipping the system grant
+                // immediately makes the UI reflect ready-to-use state.
+                Spacer(Modifier.size(8.dp))
+                BgToggleRow(
                 icon = Icons.Outlined.Layers,
                 iconColor = Color(0xFF5856D6),
                 title = stringResource(R.string.settings_bg_overlay),
@@ -219,6 +222,7 @@ fun BackgroundSettingsScreen(onBack: () -> Unit) {
                     stringResource(R.string.settings_bg_overlay_footer)
                 },
             )
+            }
 
             // [T-android-dynamic-island] Live Updates / "dynamic island" toggle.
             // Only interactive when the device is capable (Android 16+ with the
@@ -243,24 +247,27 @@ fun BackgroundSettingsScreen(onBack: () -> Unit) {
                 },
             )
 
-            Spacer(Modifier.size(16.dp))
-            BgSectionTitle(stringResource(R.string.battery_opt_section_title))
-            BgRow(
-                icon = Icons.Outlined.BatteryFull,
-                iconColor = if (ignoringOptimizations) Color(0xFF34C759) else Color(0xFFFF9500),
-                title = stringResource(R.string.battery_opt_row_title),
-                subtitle = if (ignoringOptimizations) {
-                    stringResource(R.string.battery_opt_already_exempt)
-                } else {
-                    stringResource(R.string.battery_opt_request_subtitle)
-                },
-                onClick = {
-                    if (!ignoringOptimizations && activity != null) {
-                        PowerOptimizationManager.requestBatteryOptimizationExemption(activity)
-                    }
-                },
-            )
-            BgFooter(stringResource(R.string.battery_opt_section_footer))
+            // [T-play-store] Play 包没有电池优化豁免权限，不展示入口。
+            if (Capabilities.batteryExempt) {
+                Spacer(Modifier.size(16.dp))
+                BgSectionTitle(stringResource(R.string.battery_opt_section_title))
+                BgRow(
+                    icon = Icons.Outlined.BatteryFull,
+                    iconColor = if (ignoringOptimizations) Color(0xFF34C759) else Color(0xFFFF9500),
+                    title = stringResource(R.string.battery_opt_row_title),
+                    subtitle = if (ignoringOptimizations) {
+                        stringResource(R.string.battery_opt_already_exempt)
+                    } else {
+                        stringResource(R.string.battery_opt_request_subtitle)
+                    },
+                    onClick = {
+                        if (!ignoringOptimizations && activity != null) {
+                            PowerOptimizationManager.requestBatteryOptimizationExemption(activity)
+                        }
+                    },
+                )
+                BgFooter(stringResource(R.string.battery_opt_section_footer))
+            }
 
             if (needsOemGuidance) {
                 Spacer(Modifier.size(16.dp))

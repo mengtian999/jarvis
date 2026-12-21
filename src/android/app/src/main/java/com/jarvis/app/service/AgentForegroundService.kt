@@ -15,6 +15,7 @@ import android.os.PowerManager
 import android.os.SystemClock
 import android.util.Log
 import androidx.core.app.NotificationCompat
+import com.jarvis.app.Capabilities
 import com.jarvis.app.MinisApp
 import com.jarvis.app.R
 import kotlinx.coroutines.CoroutineScope
@@ -427,6 +428,11 @@ class AgentForegroundService : Service() {
 
     private fun applyOverlayState(state: OverlayState) {
         val controller = overlayController ?: return
+        // [T-play-store] Play 包没有 SYSTEM_ALERT_WINDOW，整条悬浮窗链路关掉（不显示也不弹授权提示）。
+        if (!Capabilities.overlay) {
+            if (controller.isShown) controller.hide()
+            return
+        }
         val hasPerm = controller.hasOverlayPermission()
 
         // [T-android-dynamic-island] MUTUAL EXCLUSION (critical): when the

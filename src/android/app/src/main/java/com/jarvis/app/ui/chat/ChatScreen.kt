@@ -926,6 +926,8 @@ fun ChatScreen(
     var forwardGroupId by remember { mutableStateOf<String?>(null) }
     // [T-forward-note] Optional user note appended to the forwarded block.
     var forwardNote by remember { mutableStateOf("") }
+    // [T-play-store-ai-report] 被举报回复的 messageId；非 null 时开举报 sheet。
+    var reportTargetId by remember { mutableStateOf<String?>(null) }
     // [T-android-modelpicker-stuck-ripple] Interaction source for the navbar
     // model-picker row, owned here so the press can be drained when the picker
     // closes. See the clickable's comment for why the release never arrives on
@@ -4308,6 +4310,8 @@ fun ChatScreen(
                             is FlatChatItem.AssistantHeader -> AssistantHeader(
                                 roleId = item.roleId,
                                 modelDisplayName = if (viewModel.isGroupChat) item.modelDisplayName else null,
+                                // [T-play-store-ai-report] 头部「举报」入口
+                                onReport = if (isStreaming) null else ({ reportTargetId = item.messageId }),
                             )
                             is FlatChatItem.AssistantText -> BoundsTrackedBlock(
                                 messageId = item.messageId,
@@ -7741,6 +7745,19 @@ fun ChatScreen(
             },
             onDismiss = { showThinkingLevelSheet = false },
         )
+    }
+
+    // [T-play-store-ai-report] AI 生成内容举报 sheet
+    if (reportTargetId != null) {
+        val reportTarget = reportTargetId?.let { id ->
+            viewModel.messages.value.firstOrNull { it.id == id }
+        }
+        if (reportTarget != null) {
+            ReportReplySheet(
+                message = reportTarget,
+                onDismiss = { reportTargetId = null },
+            )
+        }
     }
 
     // Model Picker bottom sheet

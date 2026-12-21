@@ -71,6 +71,11 @@ android {
             abiFilters += listOf("arm64-v8a")
         }
 
+        // 官网（full）构建不带这个标记；play flavor 覆盖成 true。
+        // 所有 Play 政策不允许的能力都在代码里读它来关入口，
+        // full 的运行时行为一行都没变。
+        buildConfigField("boolean", "PLAY_BUILD", "false")
+
         externalNativeBuild {
             cmake {
                 cppFlags += "-std=c++17"
@@ -86,6 +91,47 @@ android {
         }
     }
 
+    // [T-play-store] 两个渠道包共用全部代码，只有 manifest 和几处入口开关不同。
+    //   full = 官网 APK / Gitee / GitHub Release，行为与加 flavor 之前完全一致
+    //   play = Google Play，剥掉 Play 政策禁止的能力（见 src/play/AndroidManifest.xml）
+    signingConfigs {
+        create("release") {
+            val propsFile = rootProject.file("keystore.properties")
+            if (propsFile.exists()) {
+                val props = Properties().apply { propsFile.inputStream().use { load(it) } }
+                storeFile = file(props.getProperty("storeFile") ?: "release.keystore")
+                storePassword = props.getProperty("storePassword")
+                keyAlias = props.getProperty("keyAlias")
+                keyPassword = props.getProperty("keyPassword")
+            }
+        }
+    }
+
+    flavorDimensions += "store"
+    productFlavors {
+        create("full") {
+            dimension = "store"
+            buildConfigField("boolean", "PLAY_BUILD", "false")
+            // [T-play-store] 官网包也换正式钥了（2026-12-17）。老用户升级要卸载重装一次。
+            signingConfig = if (signingConfigs.getByName("release").storeFile != null) {
+                signingConfigs.getByName("release")
+            } else {
+                signingConfigs.getByName("debug")
+            }
+        }
+        create("play") {
+            dimension = "store"
+            // Play 2026-08-31 起新应用硬性要求 API 36；官网包先留在 35。
+            targetSdk = 36
+            buildConfigField("boolean", "PLAY_BUILD", "true")
+            signingConfig = if (signingConfigs.getByName("release").storeFile != null) {
+                signingConfigs.getByName("release")
+            } else {
+                signingConfigs.getByName("debug")
+            }
+        }
+    }
+
     buildTypes {
         release {
             isMinifyEnabled = true
@@ -93,6 +139,8 @@ android {
                 getDefaultProguardFile("proguard-android-optimize.txt"),
                 "proguard-rules.pro"
             )
+            // [T-play-store] 签名按 flavor 分：full = debug（实例官网历史），play = 正式钥。
+            // 见 productFlavors 里的 signingConfig。
             signingConfig = signingConfigs.getByName("debug")
         }
     }
@@ -246,6 +294,13 @@ dependencies {
     // coreLibraryDesugaringEnabled（原因见那里）：flutter_local_notifications
     // 22.x 的 AAR 元数据要求宿主开启。2.1.4 是 AGP 8.11.1 时代的当前版本。
     coreLibraryDesugaring("com.android.tools:desugar_jdk_libs:2.1.4")
+
+    // [T-play-in-app-updates] Play 渠道的更新通道。Play 包不能自装 APK
+    // （REQUEST_INSTALL_PACKAGES 已摘、UpdateReadyActivity 已移除），只能走
+    // 商店自己的 In-App Updates：Play 负责下载、校验、安装，政策明确允许。
+    // 只挂 play flavor —— 官网包走 UpdateChecker 的三源 APK 自更新，不引
+    // PlayCore，不背这套 GMS 依赖。
+    "playImplementation"("com.google.android.play:app-update:2.1.0")
 
     // Compose BOM
     val composeBom = platform("androidx.compose:compose-bom:2025.09.00")

@@ -8,6 +8,7 @@ import android.content.Context
 import android.content.Intent
 import android.os.Build
 import com.jarvis.app.logging.AppLogger
+import com.jarvis.app.util.setExactOrInexact
 import org.json.JSONArray
 import org.json.JSONObject
 import java.util.Calendar
@@ -82,7 +83,7 @@ class AlarmOffloadManager(private val context: Context) {
         try {
             when (repeatMode) {
                 RepeatMode.ONCE -> {
-                    alarmManager.setExactAndAllowWhileIdle(
+                    alarmManager.setExactOrInexact(
                         AlarmManager.RTC_WAKEUP,
                         calendar.timeInMillis,
                         pendingIntent,
@@ -100,7 +101,7 @@ class AlarmOffloadManager(private val context: Context) {
                     // For weekdays we schedule the next weekday occurrence and
                     // re-schedule from the receiver to keep the chain going.
                     skipToNextWeekday(calendar)
-                    alarmManager.setExactAndAllowWhileIdle(
+                    alarmManager.setExactOrInexact(
                         AlarmManager.RTC_WAKEUP,
                         calendar.timeInMillis,
                         pendingIntent,
@@ -139,7 +140,7 @@ class AlarmOffloadManager(private val context: Context) {
         val pendingIntent = buildPendingIntent(id, requestCode, label)
 
         try {
-            alarmManager.setExactAndAllowWhileIdle(
+            alarmManager.setExactOrInexact(
                 AlarmManager.RTC_WAKEUP,
                 triggerAt,
                 pendingIntent,

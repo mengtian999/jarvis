@@ -40,6 +40,8 @@
     <string name="check_update_section_header">应用更新</string>
     <string name="check_update_current_version">当前版本：%1$s</string>
     <string name="check_update_check_button">检查更新</string>
+    <string name="check_update_play_unavailable">此设备上的 Google Play 更新服务不可用。</string>
+    <string name="check_update_play_failed">更新失败：%1$s</string>
     <string name="check_update_checking">检查中…</string>
     <string name="check_update_up_to_date">已经是最新版本。</string>
     <string name="check_update_no_release">暂未发布任何版本。</string>

@@ -115,6 +115,9 @@ fun AboutScreen(onBack: () -> Unit) {
         // T122: surface the existing UpdateChecker entry on the About screen.
         // The composable was already implemented but never wired anywhere, so
         // users had no way to trigger a check.
+        // [T-play-in-app-updates] 两个 flavor 都挂入口，通道由 CheckUpdateSection
+        // 内部分流：官网包走 UpdateChecker 的三源 APK 自更新，Play 包走商店的
+        // In-App Updates（政策见 src/play/AndroidManifest.xml）。
         CheckUpdateSection()
 
         Spacer(Modifier.height(24.dp))

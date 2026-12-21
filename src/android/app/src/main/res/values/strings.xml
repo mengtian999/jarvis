@@ -44,6 +44,8 @@
     <string name="check_update_section_header">App Update</string>
     <string name="check_update_current_version">Current version: %1$s</string>
     <string name="check_update_check_button">Check for Updates</string>
+    <string name="check_update_play_unavailable">Google Play update service is unavailable on this device.</string>
+    <string name="check_update_play_failed">Update failed: %1$s</string>
     <string name="check_update_checking">Checking…</string>
     <string name="check_update_up_to_date">You\'re on the latest version.</string>
     <string name="check_update_no_release">No release published yet.</string>

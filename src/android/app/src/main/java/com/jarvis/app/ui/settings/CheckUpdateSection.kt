@@ -1,5 +1,8 @@
 package com.jarvis.app.ui.settings
 
+import android.app.Activity
+import android.content.Context
+import android.content.ContextWrapper
 import android.content.Intent
 import android.net.Uri
 import androidx.compose.foundation.layout.Arrangement
@@ -41,6 +44,7 @@ import androidx.compose.foundation.text.ClickableText
 import androidx.lifecycle.Lifecycle
 import androidx.lifecycle.LifecycleEventObserver
 import com.jarvis.app.BuildConfig
+import com.jarvis.app.Capabilities
 import com.jarvis.app.R
 import com.jarvis.app.data.PendingUpdateStore
 import com.jarvis.app.data.UpdateChecker
@@ -48,6 +52,8 @@ import kotlinx.coroutines.launch
 import com.jarvis.app.ui.components.MinisButton
 import com.jarvis.app.ui.components.MinisTextButton
 import com.jarvis.app.i18n.uppercaseForDisplay
+import com.jarvis.app.update.PlayUpdateManager
+import com.jarvis.app.update.PlayUpdateStatus
 
 /**
  * Settings section that talks to [UpdateChecker] to surface a "Check for
@@ -59,6 +65,17 @@ import com.jarvis.app.i18n.uppercaseForDisplay
  * Download button; the dialog stays open through the download so the user
  * can watch progress.
  */
+/**
+ * Compose 层拿 Activity：Play 的 update flow 需要一个真 Activity,
+ * LocalContext 多数时候就是 MainActivity，但包了一层 ContextWrapper，
+ * 不能直接强转。
+ */
+private fun Context.findActivity(): Activity? = when (this) {
+    is Activity -> this
+    is ContextWrapper -> baseContext.findActivity()
+    else -> null
+}
+
 @Composable
 fun CheckUpdateSection() {
     val context = LocalContext.current
@@ -134,25 +151,44 @@ fun CheckUpdateSection() {
                     statusMessage = null
                     showReleasesLink = false
                     scope.launch {
-                        when (val r = UpdateChecker.check()) {
-                            is UpdateChecker.CheckResult.UpdateAvailable -> {
-                                update = r
-                                statusMessage = null
+                        if (Capabilities.storeBuild) {
+                            // Play 包：商店自己的 In-App Updates。Play 负责下载/校验/安装。
+                            val activity = context.findActivity()
+                            if (activity == null) {
+                                statusMessage = context.getString(R.string.check_update_play_unavailable)
+                            } else {
+                                when (val r = PlayUpdateManager.checkAndUpdate(activity)) {
+                                    PlayUpdateStatus.UpToDate ->
+                                        statusMessage = context.getString(R.string.check_update_up_to_date)
+                                    PlayUpdateStatus.Started ->
+                                        statusMessage = null
+                                    PlayUpdateStatus.Unavailable ->
+                                        statusMessage = context.getString(R.string.check_update_play_unavailable)
+                                    is PlayUpdateStatus.Failed ->
+                                        statusMessage = context.getString(R.string.check_update_play_failed, r.message)
+                                }
                             }
-                            UpdateChecker.CheckResult.UpToDate ->
-                                statusMessage = context.getString(R.string.check_update_up_to_date)
-                            UpdateChecker.CheckResult.NoReleaseAvailable ->
-                                statusMessage = context.getString(R.string.check_update_no_release)
-                            is UpdateChecker.CheckResult.NoApkAsset ->
-                                statusMessage = context.getString(R.string.check_update_no_apk_asset, r.tagName)
-                            UpdateChecker.CheckResult.Forbidden -> {
-                                statusMessage = context.getString(R.string.update_error_forbidden_with_link)
-                                showReleasesLink = true
+                        } else {
+                            when (val r = UpdateChecker.check()) {
+                                is UpdateChecker.CheckResult.UpdateAvailable -> {
+                                    update = r
+                                    statusMessage = null
+                                }
+                                UpdateChecker.CheckResult.UpToDate ->
+                                    statusMessage = context.getString(R.string.check_update_up_to_date)
+                                UpdateChecker.CheckResult.NoReleaseAvailable ->
+                                    statusMessage = context.getString(R.string.check_update_no_release)
+                                is UpdateChecker.CheckResult.NoApkAsset ->
+                                    statusMessage = context.getString(R.string.check_update_no_apk_asset, r.tagName)
+                                UpdateChecker.CheckResult.Forbidden -> {
+                                    statusMessage = context.getString(R.string.update_error_forbidden_with_link)
+                                    showReleasesLink = true
+                                }
+                                UpdateChecker.CheckResult.NetworkUnreachable ->
+                                    statusMessage = context.getString(R.string.update_error_network_unreachable)
+                                is UpdateChecker.CheckResult.Error ->
+                                    statusMessage = context.getString(R.string.check_update_error, r.message)
                             }
-                            UpdateChecker.CheckResult.NetworkUnreachable ->
-                                statusMessage = context.getString(R.string.update_error_network_unreachable)
-                            is UpdateChecker.CheckResult.Error ->
-                                statusMessage = context.getString(R.string.check_update_error, r.message)
                         }
                         checking = false
                     }
