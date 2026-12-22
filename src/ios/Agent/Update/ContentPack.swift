@@ -70,7 +70,7 @@ enum ContentPack {
 
     /// 启动时写一次，之后只读。Swift 6 的隔离检查不给你"写一次读多次"
     /// 的便宜，这里用 nonisolated(unsafe) 并保证写入只在 bootstrap 里发生。
-    nonisolated(unsafe) private(set) static var activeVersion: String?
+    nonisolated(unsafe) private static var activeVersion: String?
 
     private static var contentRoot: URL {
         let library = FileManager.default.urls(for: .libraryDirectory, in: .userDomainMask)[0]
