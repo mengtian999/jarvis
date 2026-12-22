@@ -70,7 +70,7 @@ jobs:
             -configuration Debug \
             -destination 'generic/platform=iOS Simulator' \
             CODE_SIGNING_ALLOWED=NO \
-            | tee "$RUNNER_TEMP/build.log"
+            2>&1 | tee "$RUNNER_TEMP/build.log"
           status=${PIPESTATUS[0]}
           # 把编译器错误变成 annotation（annotations API 对令牌友好，日志下载需要额外权限）。
           errs=$(grep -E "(error:|BUILD FAILED)" "$RUNNER_TEMP/build.log" | head -30 || true)
