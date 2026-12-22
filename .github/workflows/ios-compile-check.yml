@@ -1,0 +1,79 @@
+# 只做编译验证：模拟器 Debug 构建，不签名、不归档、不上传。
+# 用途：改 Swift（内容热更层等）后确认能编过，不依赖发布证书。
+#
+# 触发：Actions → "iOS compile check" → Run workflow，或 push 到 ci/ios-check 分支。
+
+name: iOS compile check
+
+on:
+  workflow_dispatch:
+  push:
+    branches:
+      - ci/ios-check
+
+permissions:
+  contents: read
+
+jobs:
+  build:
+    name: Build (simulator, no signing)
+    runs-on: macos-26
+    timeout-minutes: 120
+    env:
+      DEVELOPER_DIR: /Applications/Xcode_26.3.app/Contents/Developer
+    steps:
+      - name: Checkout
+        uses: actions/checkout@v4
+
+      - name: Select Xcode
+        run: |
+          set -euo pipefail
+          if [[ ! -d "$DEVELOPER_DIR" ]]; then
+            echo "Missing $DEVELOPER_DIR — available:"
+            ls -d /Applications/Xcode*.app
+            exit 1
+          fi
+          sudo xcode-select -s "$DEVELOPER_DIR"
+          xcodebuild -version
+
+      - name: Restore prebuilt iOS deps
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          set -euo pipefail
+          if [[ -d deps/frameworks/FFmpeg.framework && -f deps/libs/libish.a ]]; then
+            echo "deps already present in checkout"
+            exit 0
+          fi
+          ASSET="ios-prebuilt-deps.tar.gz"
+          URL="https://github.com/${{ github.repository }}/releases/download/ci-prebuilt-deps/${ASSET}"
+          curl -fL -H "Authorization: Bearer $GH_TOKEN" -o /tmp/"$ASSET" "$URL"
+          mkdir -p deps
+          tar -xzf /tmp/"$ASSET" -C deps
+          test -d deps/frameworks/FFmpeg.framework
+          test -f deps/libs/libish.a
+
+      - name: Prepare iOS config
+        run: |
+          set -euo pipefail
+          if [[ ! -f src/ios/Configs/ProviderCustomization.xcconfig ]]; then
+            cp src/ios/Configs/ProviderCustomization.xcconfig.example \
+              src/ios/Configs/ProviderCustomization.xcconfig
+          fi
+
+      - name: Build for simulator
+        run: |
+          set -euo pipefail
+          set -o pipefail
+          xcodebuild build \
+            -project src/ios/Minis.xcodeproj \
+            -scheme Minis \
+            -configuration Debug \
+            -destination 'generic/platform=iOS Simulator' \
+            CODE_SIGNING_ALLOWED=NO \
+            | tee "$RUNNER_TEMP/build.log"
+          if grep -q "error:" "$RUNNER_TEMP/build.log"; then
+            echo "---- errors ----"
+            grep -n "error:" "$RUNNER_TEMP/build.log" | head -50
+            exit 1
+          fi

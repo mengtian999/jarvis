@@ -164,6 +164,7 @@ E5BRAND01B /* BitJarvisBrand.swift in Sources */ = {isa = PBXBuildFile; fileRef 
 		E5BADGE001 /* SessionBadgeStore.swift in Sources */ = {isa = PBXBuildFile; fileRef = E5BADGE011 /* SessionBadgeStore.swift */; };
 		E5BRM0001 /* BrowserResourceMonitor.swift in Sources */ = {isa = PBXBuildFile; fileRef = E5BRM0011 /* BrowserResourceMonitor.swift */; };
 		E5BSH0001 /* BashismDetector.swift in Sources */ = {isa = PBXBuildFile; fileRef = E5BSH0011 /* BashismDetector.swift */; };
+		E5CPK0001 /* ContentPack.swift in Sources */ = {isa = PBXBuildFile; fileRef = E5CPK0011 /* ContentPack.swift */; };
 		E5BSH0002 /* BashismReminder.swift in Sources */ = {isa = PBXBuildFile; fileRef = E5BSH0012 /* BashismReminder.swift */; };
 		E5BSH0003 /* OnDemandBash.swift in Sources */ = {isa = PBXBuildFile; fileRef = E5BSH0013 /* OnDemandBash.swift */; };
 		E5BSH0004 /* bashism_rules.json in Resources */ = {isa = PBXBuildFile; fileRef = E5BSH0014 /* bashism_rules.json */; };
@@ -832,6 +833,7 @@ E5BRAND01F /* BitJarvisBrand.swift */ = {isa = PBXFileReference; lastKnownFileTy
 		E5BADGE011 /* SessionBadgeStore.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = SessionBadgeStore.swift; sourceTree = "<group>"; };
 		E5BRM0011 /* BrowserResourceMonitor.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = BrowserResourceMonitor.swift; sourceTree = "<group>"; };
 		E5BSH0011 /* BashismDetector.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = BashismDetector.swift; sourceTree = "<group>"; };
+		E5CPK0011 /* ContentPack.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = ContentPack.swift; sourceTree = "<group>"; };
 		E5BSH0012 /* BashismReminder.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = BashismReminder.swift; sourceTree = "<group>"; };
 		E5BSH0013 /* OnDemandBash.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = OnDemandBash.swift; sourceTree = "<group>"; };
 		E5BSH0014 /* bashism_rules.json */ = {isa = PBXFileReference; lastKnownFileType = text.json; name = bashism_rules.json; path = ../shared/bashism/bashism_rules.json; sourceTree = SOURCE_ROOT; };
@@ -1595,6 +1597,7 @@ E5BRAND01F /* BitJarvisBrand.swift */ = {isa = PBXFileReference; lastKnownFileTy
 				E5BSH0100 /* Shell */,
 				F1A00018 /* Speech */,
 				F1A00013 /* Sync */,
+				E5CPK0100 /* Update */,
 				E5LD00003 /* ToolLoopDetector.swift */,
 			);
 			path = Agent;
@@ -1710,6 +1713,14 @@ E5BRAND01F /* BitJarvisBrand.swift */ = {isa = PBXFileReference; lastKnownFileTy
 				E5BSH0013 /* OnDemandBash.swift */,
 			);
 			path = Shell;
+			sourceTree = "<group>";
+		};
+		E5CPK0100 /* Update */ = {
+			isa = PBXGroup;
+			children = (
+				E5CPK0011 /* ContentPack.swift */,
+			);
+			path = Update;
 			sourceTree = "<group>";
 		};
 		E5C000030 /* OpenAI */ = {
@@ -2721,6 +2732,7 @@ E5BRAND01F /* BitJarvisBrand.swift */ = {isa = PBXFileReference; lastKnownFileTy
 				E5VC00007 /* VoiceCorrectionEngine.swift in Sources */,
 				E5CCB0001 /* CorrectionContextBuilder.swift in Sources */,
 				E5BSH0001 /* BashismDetector.swift in Sources */,
+				E5CPK0001 /* ContentPack.swift in Sources */,
 				E5BSH0002 /* BashismReminder.swift in Sources */,
 				E5BSH0003 /* OnDemandBash.swift in Sources */,
 				E5VC00008 /* ConversationContextTruncator.swift in Sources */,

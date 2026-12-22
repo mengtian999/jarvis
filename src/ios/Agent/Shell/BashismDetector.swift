@@ -54,9 +54,19 @@ enum BashismDetector {
     static var rulesByName: [String: Rule] { Dictionary(rules.map { ($0.name, $0) }, uniquingKeysWith: { a, _ in a }) }
 
     private static func loadRules() -> [Rule] {
-        guard let url = Bundle.main.url(forResource: "bashism_rules", withExtension: "json"),
-              let data = try? Data(contentsOf: url),
-              let obj = try? JSONSerialization.jsonObject(with: data) as? [String: Any],
+        // 先看内容热更层（签名包下发的规则表），没有就回退安装包里的 bundle。
+        // 路径约定不变，换的只是读取口。
+        let data: Data
+        if let hotText = ContentPack.readText("bashism/bashism_rules.json") {
+            data = Data(hotText.utf8)
+        } else if let url = Bundle.main.url(forResource: "bashism_rules", withExtension: "json"),
+                  let bundled = try? Data(contentsOf: url) {
+            data = bundled
+        } else {
+            logger.error("[Bashism] bashism_rules.json missing or malformed — detector disabled")
+            return []
+        }
+        guard let obj = try? JSONSerialization.jsonObject(with: data) as? [String: Any],
               let arr = obj["rules"] as? [[String: Any]] else {
             logger.error("[Bashism] bashism_rules.json missing or malformed — detector disabled")
             return []

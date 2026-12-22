@@ -159,6 +159,9 @@ struct MinisApp: App {
         Bundle.enableLanguageOverride()
         let lang = UserDefaults.standard.string(forKey: "appLanguage") ?? ""
         Bundle.setLanguage(lang.isEmpty ? nil : lang)
+        // [T-content-pack] 内容热更的指针要早于任何读取方：BashismDetector 首次
+        // 用规则时才会读文件，但那时目录就已经定下来了。失败就全部走 bundle。
+        ContentPack.bootstrap()
         // [T-ios-soul-name-sidebar-stale] Pre-load cachedMetadata synchronously so
         // ContentView's `@State soulName` gets the real SOUL.md name on its very
         // first render instead of the `.default` stub ("Jarvis"). Without this the
@@ -547,6 +550,11 @@ struct MinisApp: App {
                 // user is now back in the app — dismiss it.
                 AgentLiveActivityManager.shared.dismissFinishedActivityOnForeground()
                 SkillStore.shared.reload()
+                // [T-content-pack] 内容 + 官方 skills 的自动同步：24h 一次，后台跑，
+                // 失败静默。skill 导入放在 MainActor 上，下载在后台。
+                Task { @MainActor in
+                    await ContentPack.syncIfDue(skills: SkillStore.shared)
+                }
 
                 if #available(iOS 17.0, *) {
                     SkillFilesystemNotifier.shared.drainIfDirtyAsync(reason: "scenePhase active")
