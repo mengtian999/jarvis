@@ -63,7 +63,6 @@ jobs:
 
       - name: Build for simulator
         run: |
-          set -euo pipefail
           set -o pipefail
           xcodebuild build \
             -project src/ios/Minis.xcodeproj \
@@ -72,8 +71,14 @@ jobs:
             -destination 'generic/platform=iOS Simulator' \
             CODE_SIGNING_ALLOWED=NO \
             | tee "$RUNNER_TEMP/build.log"
-          if grep -q "error:" "$RUNNER_TEMP/build.log"; then
-            echo "---- errors ----"
-            grep -n "error:" "$RUNNER_TEMP/build.log" | head -50
-            exit 1
+          status=${PIPESTATUS[0]}
+          # 把编译器错误变成 annotation（annotations API 对令牌友好，日志下载需要额外权限）。
+          errs=$(grep -E "(error:|BUILD FAILED)" "$RUNNER_TEMP/build.log" | head -30 || true)
+          if [ -n "$errs" ]; then
+            echo "$errs" | while IFS= read -r line; do
+              echo "::error::$line"
+            done
+          fi
+          if [ "$status" -ne 0 ]; then
+            exit "$status"
           fi
