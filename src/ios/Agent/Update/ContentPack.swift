@@ -188,7 +188,7 @@ enum ContentPack {
 
         // skills 放在激活之后：内容层已经可用，skill 导入失败不该回滚整个包。
         if let skills, let entries = manifest.skills {
-            await importSkills(entries, packDir: finalDir, skills: skills)
+            importSkills(entries, packDir: finalDir, skills: skills)
         }
         return .updated(manifest.version)
     }
